@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Personal Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Dashboard Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1 class="h3 mb-0 text-white fw-bold">
+                <i class="fas fa-chart-line me-2"></i>Financial Dashboard
+            </h1>
+            <p class="text-white-50 mb-0">Track your income, expenses, and financial goals</p>
+        </div>
+    </div>
+
+    <!-- Summary Statistics -->
+    <div class="dashboard-grid stats mb-4">
+        <div class="stats-card income">
+            <div class="icon">
+                <i class="fas fa-arrow-up"></i>
+            </div>
+            <h3>${{ "%.2f"|format(total_income) }}</h3>
+            <p>Total Income</p>
+        </div>
+        
+        <div class="stats-card expense">
+            <div class="icon">
+                <i class="fas fa-arrow-down"></i>
+            </div>
+            <h3>${{ "%.2f"|format(total_expenses) }}</h3>
+            <p>Total Expenses</p>
+        </div>
+        
+        <div class="stats-card balance">
+            <div class="icon">
+                <i class="fas fa-wallet"></i>
+            </div>
+            <h3>${{ "%.2f"|format(pending_amount) }}</h3>
+            <p>Net Balance</p>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Content -->
+    <div class="dashboard-grid main">
+        <!-- Add Transaction Form -->
+        <div class="form-section">
+            <h5>
+                <i class="fas fa-plus-circle text-primary"></i>
+                Add New Transaction
+            </h5>
+            
+            <form method="POST" action="{{ url_for('add_transaction') }}" class="needs-validation" novalidate>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="type" class="form-label">Transaction Type</label>
+                        <select class="form-select" id="type" name="type" required>
+                            <option value="">Choose type...</option>
+                            <option value="income">💰 Income</option>
+                            <option value="expense">💸 Expense</option>
+                        </select>
+                        <div class="invalid-feedback">Please select a transaction type.</div>
+                    </div>
+                    
+                    <div class="col-md-6 mb-3">
+                        <label for="category" class="form-label">Category</label>
+                        <select class="form-select" id="category" name="category" required>
+                            <option value="">Select category...</option>
+                            <!-- Income Categories -->
+                            <optgroup label="💰 Income Categories" id="income-categories" style="display: none;">
+                                <option value="Salary">💼 Salary</option>
+                                <option value="Freelance">🎯 Freelance</option>
+                                <option value="Investment">📈 Investment</option>
+                                <option value="Business">🏢 Business</option>
+                                <option value="Other Income">💵 Other Income</option>
+                            </optgroup>
+                            <!-- Expense Categories -->
+                            <optgroup label="💸 Expense Categories" id="expense-categories" style="display: none;">
+                                <option value="Food">🍕 Food & Dining</option>
+                                <option value="Transportation">🚗 Transportation</option>
+                                <option value="Entertainment">🎬 Entertainment</option>
+                                <option value="Utilities">💡 Utilities</option>
+                                <option value="Healthcare">🏥 Healthcare</option>
+                                <option value="Shopping">🛍️ Shopping</option>
+                                <option value="Education">📚 Education</option>
+                                <option value="Travel">✈️ Travel</option>
+                                <option value="Other Expense">📦 Other</option>
+                            </optgroup>
+                        </select>
+                        <div class="invalid-feedback">Please select a category.</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="amount" class="form-label">Amount</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="amount" 
+                                   name="amount" 
+                                   placeholder="0.00"
+                                   step="0.01" 
+                                   min="0.01" 
+                                   required>
+                            <div class="invalid-feedback">Please enter a valid amount.</div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6 mb-3">
+                        <label for="date" class="form-label">Date</label>
+                        <input type="date" 
+                               class="form-control" 
+                               id="date" 
+                               name="date" 
+                               required>
+                        <div class="invalid-feedback">Please select a date.</div>
+                    </div>
+                </div>
+                
+                <div class="mb-4">
+                    <label for="description" class="form-label">Description (Optional)</label>
+                    <textarea class="form-control" 
+                              id="description" 
+                              name="description" 
+                              rows="3" 
+                              maxlength="200"
+                              placeholder="Add notes about this transaction..."></textarea>
+                    <div class="form-text">Maximum 200 characters</div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary btn-lg w-100">
+                    <i class="fas fa-plus me-2"></i>Add Transaction
+                </button>
+            </form>
+        </div>
+        
+        <!-- Charts and Analytics -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-pie text-info me-2"></i>Expense Breakdown
+                </h5>
+                <button class="btn btn-outline-primary btn-sm" onclick="updateChart()">
+                    <i class="fas fa-sync-alt me-1"></i>Refresh
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="expenseChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="card mt-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-history text-success me-2"></i>Recent Transactions
+            </h5>
+            <a href="{{ url_for('download_excel') }}" class="btn btn-success btn-sm">
+                <i class="fas fa-download me-1"></i>Export Data
+            </a>
+        </div>
+        <div class="card-body p-0">
+            {% if transactions %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Category</th>
+                            <th>Amount</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in transactions %}
+                        <tr>
+                            <td class="fw-medium">{{ transaction['date'] }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if transaction['type'] == 'income' else 'danger' }}">
+                                    {{ '💰 Income' if transaction['type'] == 'income' else '💸 Expense' }}
+                                </span>
+                            </td>
+                            <td>{{ transaction['category'] }}</td>
+                            <td class="fw-bold text-{{ 'success' if transaction['type'] == 'income' else 'danger' }}">
+                                {{ '+' if transaction['type'] == 'income' else '-' }}${{ "%.2f"|format(transaction['amount']) }}
+                            </td>
+                            <td class="text-muted">{{ transaction['description'] or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <i class="fas fa-inbox"></i>
+                <h5>No transactions yet</h5>
+                <p>Start by adding your first income or expense transaction above.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Set current date as default
+    document.getElementById('date').value = new Date().toISOString().split('T')[0];
+    
+    // Form validation
+    (function() {
+        'use strict';
+        window.addEventListener('load', function() {
+            var forms = document.getElementsByClassName('needs-validation');
+            var validation = Array.prototype.filter.call(forms, function(form) {
+                form.addEventListener('submit', function(event) {
+                    if (form.checkValidity() === false) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                }, false);
+            });
+        }, false);
+    })();
+    
+    // Update category options based on transaction type
+    document.getElementById('type').addEventListener('change', function() {
+        const incomeCategories = document.getElementById('income-categories');
+        const expenseCategories = document.getElementById('expense-categories');
+        const categorySelect = document.getElementById('category');
+        
+        // Reset category selection
+        categorySelect.value = '';
+        categorySelect.classList.remove('is-valid', 'is-invalid');
+        
+        if (this.value === 'income') {
+            incomeCategories.style.display = 'block';
+            expenseCategories.style.display = 'none';
+        } else if (this.value === 'expense') {
+            incomeCategories.style.display = 'none';
+            expenseCategories.style.display = 'block';
+        } else {
+            incomeCategories.style.display = 'none';
+            expenseCategories.style.display = 'none';
+        }
+    });
+    
+    // Chart.js initialization
+    let expenseChart;
+    
+    function initChart(categories, amounts) {
+        const ctx = document.getElementById('expenseChart').getContext('2d');
+        
+        if (expenseChart) {
+            expenseChart.destroy();
+        }
+        
+        if (categories.length === 0) {
+            ctx.fillStyle = '#64748b';
+            ctx.font = '16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('No expense data available', ctx.canvas.width / 2, ctx.canvas.height / 2);
+            return;
+        }
+        
+        const colors = [
+            '#ef4444', '#f97316', '#f59e0b', '#eab308', 
+            '#84cc16', '#22c55e', '#10b981', '#14b8a6',
+            '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1',
+            '#8b5cf6', '#a855f7', '#d946ef', '#ec4899'
+        ];
+        
+        expenseChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: categories,
+                datasets: [{
+                    data: amounts,
+                    backgroundColor: colors.slice(0, categories.length),
+                    borderWidth: 3,
+                    borderColor: '#ffffff',
+                    hoverBorderWidth: 5,
+                    hoverBorderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            usePointStyle: true,
+                            padding: 20,
+                            font: {
+                                size: 12
+                            }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        titleColor: '#ffffff',
+                        bodyColor: '#ffffff',
+                        borderColor: '#64748b',
+                        borderWidth: 1,
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.parsed;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((value / total) * 100).toFixed(1);
+                                return ` ${label}: $${value.toFixed(2)} (${percentage}%)`;
+                            }
+                        }
+                    }
+                },
+                cutout: '60%',
+                animation: {
+                    animateScale: true,
+                    animateRotate: true
+                }
+            }
+        });
+    }
+    
+    // Initialize chart with data from server
+    const chartData = {{ chart_data | tojson }};
+    initChart(chartData.categories, chartData.amounts);
+    
+    // Function to update chart via AJAX
+    function updateChart() {
+        const button = document.querySelector('[onclick="updateChart()"]');
+        const icon = button.querySelector('i');
+        
+        // Show loading state
+        icon.classList.remove('fa-sync-alt');
+        icon.classList.add('fa-spinner', 'fa-spin');
+        button.disabled = true;
+        
+        fetch('/api/chart_data')
+            .then(response => response.json())
+            .then(data => {
+                initChart(data.categories, data.amounts);
+                
+                // Reset button state
+                setTimeout(() => {
+                    icon.classList.remove('fa-spinner', 'fa-spin');
+                    icon.classList.add('fa-sync-alt');
+                    button.disabled = false;
+                }, 500);
+            })
+            .catch(error => {
+                console.error('Error updating chart:', error);
+                
+                // Reset button state on error
+                icon.classList.remove('fa-spinner', 'fa-spin');
+                icon.classList.add('fa-sync-alt');
+                button.disabled = false;
+            });
+    }
+</script>
+{% endblock %}
